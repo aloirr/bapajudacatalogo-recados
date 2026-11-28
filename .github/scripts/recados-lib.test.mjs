@@ -53,13 +53,13 @@ test('lerFormulario: rótulos do formulário viram campos; "_No response_" vira 
 });
 
 test('validarFormulario: monta o recado; bloqueio ganha cc do gerente; erros em português', () => {
-  const ok = validarFormulario({ titulo: '[Recado] Teste do formulário', campos: lerFormulario(corpoDoFormulario({ para: 'testes, testes', cc: 'testes, modulo-robo' })) });
+  const ok = validarFormulario({ titulo: '[Recado] Teste do formulário', campos: lerFormulario(corpoDoFormulario({ para: 'testes, testes', cc: 'testes, web-site' })) });
   assert.deepEqual(ok.erros, []);
   assert.deepEqual(ok.recado.para, ['testes']);
-  assert.deepEqual(ok.recado.cc, ['modulo-robo'], 'cc sem repetir quem já está em para');
+  assert.deepEqual(ok.recado.cc, ['web-site'], 'cc sem repetir quem já está em para');
   assert.equal(ok.recado.assunto, 'Teste do formulário');
   assert.equal(ok.recado.encerra, false);
-  const bloq = validarFormulario({ titulo: 'Travado', campos: lerFormulario(corpoDoFormulario({ para: 'modulo-robo', tipo: 'bloqueio' })) });
+  const bloq = validarFormulario({ titulo: 'Travado', campos: lerFormulario(corpoDoFormulario({ para: 'web-site', tipo: 'bloqueio' })) });
   assert.deepEqual(bloq.recado.cc, ['gerente-projetos']);
   const enc = validarFormulario({ titulo: 'ok', campos: lerFormulario(corpoDoFormulario({ tipo: 'resposta', responde: 'R-20261108-132842-gerente-projetos', encerra: '- [X] Sim, este recado encerra o assunto' })) });
   assert.equal(enc.recado.encerra, true);
@@ -201,4 +201,19 @@ test('o recado gerado pelo formulário aparece na caixa e no ler do coord.mjs de
   const ler = rodar('ler', 'R-20261108-132842-alexandre');
   assert.equal(ler.status, 0, ler.stderr);
   assert.match(ler.stdout, /^---\nid: R-20261108-132842-alexandre\nde: alexandre\n/);
+});
+
+test('processarEvento: admite as duas contas configuradas sem aceitar logins parecidos', () => {
+  const raiz = tmp('issue-recado-autores-');
+  const evento = (login) => ({ issue: { title: '[Recado] Dois autores', user: { login }, body: corpoDoFormulario() } });
+  const opts = { raiz, autor: 'domontecristo, aloirr', agora: AGORA };
+  for (const login of ['', 'outra-conta', 'aloirr-extra', 'domonte']) {
+    assert.equal(processarEvento(evento(login), opts).ok, 'ignorar');
+  }
+  assert.equal(existsSync(join(raiz, 'recados')), false);
+  for (const login of ['aloirr', 'DomonteCristo']) {
+    const resultado = processarEvento(evento(login), opts);
+    assert.equal(resultado.ok, 'true');
+    assert.match(readFileSync(join(raiz, resultado.arquivo), 'utf8'), /de: alexandre/);
+  }
 });
